@@ -1,46 +1,89 @@
-# Java and AI
+# Java and AI on Azure Container Apps
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/Azure-Samples/java-on-aca)
-[![Open in Dev Containers](https://img.shields.io/static/v1?style=for-the-badge&label=Dev%20Containers&message=Open&color=blue&logo=visualstudiocode)](https://vscode.dev/redirect?url=vscode://ms-vscode-remote.remote-containers/cloneInVolume?url=https://github.com/azure-samples/java-on-aca)
+This fork accompanies the **Java and AI** lab series. It contains a Jekyll guide, a Spring Petclinic microservices sample, and the Azure infrastructure used to deploy the sample to Azure Container Apps and integrate Azure OpenAI.
 
-## Features
+The linked [lab guide](https://azure-samples.github.io/java-on-aca/) is documentation for the exercises; it is not a live Petclinic demo.
 
-This repository supports the [Java and AI](https://azure-samples.github.io/java-on-aca/) lab series. In these labs, you'll walk through deploying the sample [Spring Petclinic](https://github.com/Azure-Samples/java-on-aca/tree/main/src) application to an [Azure Container Apps](https://learn.microsoft.com/azure/container-apps/overview) environment while also integrating additional Azure services, such as [Azure OpenAI](https://learn.microsoft.com/azure/ai-services/openai/overview).
+## Architecture
 
-![main page](./images/api-gateway-main.png)
+```mermaid
+flowchart LR
+  browser[Petclinic UI] --> gateway[API Gateway]
+  gateway --> customers[Customers service]
+  gateway --> vets[Vets service]
+  gateway --> visits[Visits service]
+  gateway --> agent[Chat agent]
+  agent --> customers
+  agent --> vets
+  agent --> visits
+  customers --> mysql[MySQL Flexible Server]
+  vets --> mysql
+  visits --> mysql
+  agent --> openai[Azure OpenAI]
+  agent --> terms[Petclinic Terms of Use<br/>in-memory vector retrieval]
+  config[Spring Cloud Config] --> gateway
+  config --> customers
+  config --> vets
+  config --> visits
+  config --> agent
+  discovery[Eureka discovery] --> gateway
+  discovery --> customers
+  discovery --> vets
+  discovery --> visits
+  discovery --> agent
 
-## Guidance
+  azd[Azure Developer CLI] --> bicep[Bicep infrastructure]
+  bicep --> aca[Azure Container Apps environment]
+  aca -. hosts .-> gateway
+  aca -. hosts .-> customers
+  aca -. hosts .-> vets
+  aca -. hosts .-> visits
+  aca -. hosts .-> agent
+```
 
-Please visit the [**Java and AI lab series documentation**](https://azure-samples.github.io/java-on-aca/) for information on lab requirements, how to prepare your development environment, and instruction on running these labs. 
+The chat agent uses Spring AI with Azure OpenAI, keeps conversation history in memory, retrieves from the packaged Terms of Use text, and exposes function calls for Petclinic owner, pet, vet, and visit operations. This is a lab workload; review the code and add appropriate controls before any production use.
 
-## Getting Started 
+## Stack
 
-See the [installation guide](https://azure-samples.github.io/java-on-aca/install.html) for instructions on preparing a dev environment and configuring your lab subscription.
+| Area | Technologies in this repository |
+|---|---|
+| Application | Java 17, Maven, Spring Boot 3.2.5, Spring Cloud 2023.0.1 |
+| AI | Spring AI Azure OpenAI integration; Azure OpenAI chat and embedding deployments |
+| Azure | Azure Container Apps, Bicep, `azd`, Azure Container Registry, MySQL Flexible Server, managed identity, Azure OpenAI |
+| Monitoring | Log Analytics, Application Insights, Azure Managed Grafana |
+| Documentation | Jekyll and Just the Docs |
 
-## Important Security Notice
+## Repository layout
 
-The application code and configuration files contained in this repo are for educational purposes, and were built specifically to showcase specific Microsoft Azure services and tools. You should not use this code in your production environments without thoroughly reviewing it and implementing or enabling additional security features.
+```text
+docs/                 Lab lessons
+src/                  Maven multi-module Petclinic services and chat agent
+config/               Spring Cloud service configuration
+infra/bicep/          Azure resource and Container Apps definitions
+azure.yaml            Azure Developer CLI service manifest
+index.md, install.md  Jekyll guide entry points
+.github/workflows/    Maven, Pages, and manual Azure workflows
+```
 
-For a more comprehensive list of best practices and security recommendations for building intelligent applications on Azure, review the [Azure security best practices and patterns](https://learn.microsoft.com/azure/security/fundamentals/best-practices-and-patterns) and [Azure security baseline for Intelligent Recommendations](https://learn.microsoft.com/security/benchmark/azure/baselines/intelligent-recommendations-security-baseline) guides.
+## Start the lab
 
-## Resources 
+Follow the [installation guide](https://azure-samples.github.io/java-on-aca/install.html) before deploying. It covers development environment setup, Azure subscription requirements, and prerequisite resource provisioning. The lab requires an Azure subscription with resource-creation permissions.
 
-   Learn more about how you can [build and modernize AI apps on Azure](https://azure.microsoft.com/solutions/build-modernize-intelligent-apps).
-   
-   You can also reference the following guides for more information about best practices and security recommendations for building intelligent applications on Azure: 
-   
-   - [Azure security best practices and patterns](https://learn.microsoft.com/azure/security/fundamentals/best-practices-and-patterns)
-   - [Azure security baseline for Intelligent Recommendations](https://learn.microsoft.com/security/benchmark/azure/baselines/intelligent-recommendations-security-baseline)
+To build the Java modules and run their Maven tests from the repository root:
 
-   For more information about the specific Microsoft products, services, and technologies we use in these labs, see the following links:
+```sh
+./src/mvnw -B -f src/pom.xml package
+```
 
-   - [Java on Azure](https://azure.microsoft.com/resources/developers/java)
-   - [Azure Container Apps](https://learn.microsoft.com/azure/container-apps/overview)
-   - [Azure OpenAI Service](https://learn.microsoft.com/azure/ai-services/openai/)
-   - [GitHub Copilot](https://github.com/features/copilot)
-   - [Visual Studio Code](https://code.visualstudio.com/)
-   - [Azure Database for MySQL - Flexible Server](https://learn.microsoft.com/azure/mysql/flexible-server/overview)
-   - [Azure Container Registry](https://learn.microsoft.com/azure/container-registry/container-registry-intro)
-   - [Log Analytics workspace](https://learn.microsoft.com/azure/azure-monitor/logs/log-analytics-workspace-overview)
-   - [Application Insights](https://learn.microsoft.com/azure/azure-monitor/app/app-insights-overview)
-   - [Azure Managed Grafana](https://learn.microsoft.com/azure/managed-grafana/)
+On Windows:
+
+```powershell
+.\src\mvnw.cmd -B -f src\pom.xml package
+```
+
+The Maven package lifecycle runs the module tests. The same build is configured in `.github/workflows/maven-build.yml` for changes under `src/`.
+
+## Security and license
+
+This sample is for educational use. Review the application and configuration and add suitable security controls before using it in production. The repository is licensed under MIT; see [`LICENSE.md`](LICENSE.md).
+
